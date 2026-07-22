@@ -1,5 +1,3 @@
-package model;
-
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
@@ -26,69 +24,15 @@ public class Complaint {
         this.timestamp = dtf.format(LocalDateTime.now());
     }
 
-    public String getComplaintId() {
-        return complaintId;
-    }
-
-    public void setComplaintId(String complaintId) {
-        this.complaintId = complaintId;
-    }
-
-    public String getUserId() {
-        return userId;
-    }
-
-    public void setUserId(String userId) {
-        this.userId = userId;
-    }
-
-    public String getUserName() {
-        return userName;
-    }
-
-    public void setUserName(String userName) {
-        this.userName = userName;
-    }
-
-    public String getCrimeType() {
-        return crimeType;
-    }
-
-    public void setCrimeType(String crimeType) {
-        this.crimeType = crimeType;
-    }
-
-    public String getLocation() {
-        return location;
-    }
-
-    public void setLocation(String location) {
-        this.location = location;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
-    }
-
-    public String getTimestamp() {
-        return timestamp;
-    }
-
-    public void setTimestamp(String timestamp) {
-        this.timestamp = timestamp;
-    }
+    public String getComplaintId() { return complaintId; }
+    public String getUserId() { return userId; }
+    public String getUserName() { return userName; }
+    public String getCrimeType() { return crimeType; }
+    public String getLocation() { return location; }
+    public String getDescription() { return description; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public String getTimestamp() { return timestamp; }
 
     @Override
     public String toString() {

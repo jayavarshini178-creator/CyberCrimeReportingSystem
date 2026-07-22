@@ -1,24 +1,18 @@
-import data.DataStore;
-import model.Admin;
-import model.Complaint;
-import model.User;
-import service.AdminService;
-import service.ComplaintService;
-import service.UserService;
-import util.InputValidator;
-
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Scanner;
 
 public class Main {
-    private static DataStore dataStore = new DataStore();
-    private static UserService userService = new UserService(dataStore);
-    private static ComplaintService complaintService = new ComplaintService(dataStore);
-    private static AdminService adminService = new AdminService(dataStore, complaintService);
+    private static List<User> users = new ArrayList<>();
+    private static List<Complaint> complaints = new ArrayList<>();
     private static Scanner scanner = new Scanner(System.in);
+    
+    private static int userCounter = 1002;
+    private static int complaintCounter = 1002;
 
     public static void main(String[] args) {
+        seedInitialData();
+
         boolean running = true;
         while (running) {
             printMainMenu();
@@ -48,6 +42,26 @@ public class Main {
                     System.out.println("\n[!] Invalid selection. Please enter a number between 1 and 5.\n");
             }
         }
+    }
+
+    private static void seedInitialData() {
+        // Admin Account
+        users.add(new User("ADM1001", "Chief Cyber Inspector", "admin", "admin123", "0000000000", true));
+
+        // Sample User
+        User sampleUser = new User("USR1001", "John Doe", "john@example.com", "pass123", "9876543210", false);
+        users.add(sampleUser);
+
+        // Sample Complaint
+        Complaint sampleComplaint = new Complaint(
+                "CMP1001",
+                "USR1001",
+                "John Doe",
+                "Online Financial Fraud",
+                "Mumbai, India",
+                "Unauthorized withdrawal of $500 from bank account via phishing link."
+        );
+        complaints.add(sampleComplaint);
     }
 
     private static void printMainMenu() {
@@ -80,8 +94,23 @@ public class Main {
         System.out.print("Enter Phone Number: ");
         String phone = scanner.nextLine().trim();
 
-        String result = userService.registerUser(name, email, password, phone);
-        System.out.println("\n" + result + "\n");
+        if (name.isEmpty() || email.isEmpty() || password.isEmpty() || phone.isEmpty()) {
+            System.out.println("\n[!] All fields are required.\n");
+            return;
+        }
+
+        for (User u : users) {
+            if (u.getEmail().equalsIgnoreCase(email)) {
+                System.out.println("\n[!] Email address already registered.\n");
+                return;
+            }
+        }
+
+        String userId = "USR" + (userCounter++);
+        User newUser = new User(userId, name, email, password, phone, false);
+        users.add(newUser);
+
+        System.out.println("\n[+] Registration successful! Your User ID is: " + userId + "\n");
     }
 
     private static void handleUserLogin() {
@@ -92,7 +121,14 @@ public class Main {
         System.out.print("Enter Password: ");
         String password = scanner.nextLine().trim();
 
-        User user = userService.loginUser(email, password);
+        User user = null;
+        for (User u : users) {
+            if (!u.isAdmin() && u.getEmail().equalsIgnoreCase(email) && u.getPassword().equals(password)) {
+                user = u;
+                break;
+            }
+        }
+
         if (user != null) {
             System.out.println("\n[+] Login successful! Welcome back, " + user.getName() + ".\n");
             runUserDashboard(user);
@@ -171,25 +207,32 @@ public class Main {
         System.out.print("Enter Detailed Description of the Incident: ");
         String description = scanner.nextLine().trim();
 
-        Complaint complaint = complaintService.fileComplaint(user, crimeType, location, description);
-        if (complaint != null) {
-            System.out.println("\n[+] Complaint filed successfully!");
-            System.out.println("[+] Generated Complaint ID: " + complaint.getComplaintId());
-            System.out.println("[+] Current Status: " + complaint.getStatus() + "\n");
-        } else {
+        if (location.isEmpty() || description.isEmpty()) {
             System.out.println("\n[!] Failed to file complaint. Please ensure all fields are filled.\n");
+            return;
         }
+
+        String complaintId = "CMP" + (complaintCounter++);
+        Complaint complaint = new Complaint(complaintId, user.getUserId(), user.getName(), crimeType, location, description);
+        complaints.add(complaint);
+
+        System.out.println("\n[+] Complaint filed successfully!");
+        System.out.println("[+] Generated Complaint ID: " + complaint.getComplaintId());
+        System.out.println("[+] Current Status: " + complaint.getStatus() + "\n");
     }
 
     private static void viewUserComplaintsFlow(User user) {
         System.out.println("\n--- [ MY FILED COMPLAINTS ] ---");
-        List<Complaint> complaints = complaintService.getComplaintsByUser(user.getUserId());
-        if (complaints.isEmpty()) {
+        boolean found = false;
+        for (Complaint c : complaints) {
+            if (c.getUserId().equalsIgnoreCase(user.getUserId())) {
+                System.out.println(c);
+                found = true;
+            }
+        }
+        if (!found) {
             System.out.println("No complaints filed yet.\n");
         } else {
-            for (Complaint c : complaints) {
-                System.out.println(c);
-            }
             System.out.println();
         }
     }
@@ -199,8 +242,18 @@ public class Main {
         System.out.print("Enter Complaint ID to withdraw: ");
         String complaintId = scanner.nextLine().trim();
 
-        boolean success = complaintService.deleteComplaint(complaintId, user.getUserId());
-        if (success) {
+        Complaint toRemove = null;
+        for (Complaint c : complaints) {
+            if (c.getComplaintId().equalsIgnoreCase(complaintId) 
+                    && c.getUserId().equalsIgnoreCase(user.getUserId()) 
+                    && c.getStatus().equalsIgnoreCase("Pending")) {
+                toRemove = c;
+                break;
+            }
+        }
+
+        if (toRemove != null) {
+            complaints.remove(toRemove);
             System.out.println("\n[+] Complaint " + complaintId + " has been successfully withdrawn.\n");
         } else {
             System.out.println("\n[!] Unable to withdraw complaint. Ensure the ID is correct and status is 'Pending'.\n");
@@ -228,16 +281,23 @@ public class Main {
         System.out.print("Enter Admin Password (default: admin123): ");
         String password = scanner.nextLine().trim();
 
-        Admin admin = adminService.loginAdmin(username, password);
-        if (admin != null) {
-            System.out.println("\n[+] Admin authentication successful! Welcome, " + admin.getName() + ".\n");
-            runAdminDashboard(admin);
+        User adminUser = null;
+        for (User u : users) {
+            if (u.isAdmin() && u.getEmail().equalsIgnoreCase(username) && u.getPassword().equals(password)) {
+                adminUser = u;
+                break;
+            }
+        }
+
+        if (adminUser != null) {
+            System.out.println("\n[+] Admin authentication successful! Welcome, " + adminUser.getName() + ".\n");
+            runAdminDashboard(adminUser);
         } else {
             System.out.println("\n[!] Invalid admin credentials.\n");
         }
     }
 
-    private static void runAdminDashboard(Admin admin) {
+    private static void runAdminDashboard(User admin) {
         boolean inAdminMenu = true;
         while (inAdminMenu) {
             System.out.println("================================================================================");
@@ -277,7 +337,6 @@ public class Main {
 
     private static void viewAllComplaintsAdmin() {
         System.out.println("\n--- [ ALL FILED COMPLAINTS ] ---");
-        List<Complaint> complaints = adminService.viewAllComplaints();
         if (complaints.isEmpty()) {
             System.out.println("No complaints in system.\n");
         } else {
@@ -293,7 +352,14 @@ public class Main {
         System.out.print("Enter Complaint ID to update: ");
         String complaintId = scanner.nextLine().trim();
 
-        Complaint complaint = complaintService.getComplaintById(complaintId);
+        Complaint complaint = null;
+        for (Complaint c : complaints) {
+            if (c.getComplaintId().equalsIgnoreCase(complaintId)) {
+                complaint = c;
+                break;
+            }
+        }
+
         if (complaint == null) {
             System.out.println("\n[!] Complaint ID not found.\n");
             return;
@@ -319,20 +385,34 @@ public class Main {
                 return;
         }
 
-        boolean updated = adminService.updateComplaintStatus(complaintId, newStatus);
-        if (updated) {
-            System.out.println("\n[+] Status for Complaint " + complaintId + " updated to: " + newStatus + "\n");
-        } else {
-            System.out.println("\n[!] Failed to update status.\n");
-        }
+        complaint.setStatus(newStatus);
+        System.out.println("\n[+] Status for Complaint " + complaintId + " updated to: " + newStatus + "\n");
     }
 
     private static void viewSystemStatsAdmin() {
         System.out.println("\n--- [ SYSTEM OVERVIEW & STATISTICS ] ---");
-        Map<String, Integer> stats = adminService.getSystemStats();
-        for (Map.Entry<String, Integer> entry : stats.entrySet()) {
-            System.out.printf(" %-22s : %d\n", entry.getKey(), entry.getValue());
+        int totalUsers = 0;
+        for (User u : users) {
+            if (!u.isAdmin()) totalUsers++;
         }
+        int totalComplaints = complaints.size();
+        int pending = 0, underInv = 0, resolved = 0, rejected = 0;
+
+        for (Complaint c : complaints) {
+            switch (c.getStatus()) {
+                case "Pending": pending++; break;
+                case "Under Investigation": underInv++; break;
+                case "Resolved": resolved++; break;
+                case "Rejected": rejected++; break;
+            }
+        }
+
+        System.out.printf(" Total Registered Users   : %d\n", totalUsers);
+        System.out.printf(" Total Complaints Filed   : %d\n", totalComplaints);
+        System.out.printf(" Pending Complaints       : %d\n", pending);
+        System.out.printf(" Under Investigation      : %d\n", underInv);
+        System.out.printf(" Resolved Complaints      : %d\n", resolved);
+        System.out.printf(" Rejected Complaints      : %d\n", rejected);
         System.out.println("-----------------------------------------\n");
     }
 
@@ -343,9 +423,19 @@ public class Main {
     private static void searchComplaintFlow() {
         System.out.println("\n--- [ SEARCH COMPLAINTS ] ---");
         System.out.print("Enter Search Term (ID / Crime Type / Keyword / User Name): ");
-        String keyword = scanner.nextLine().trim();
+        String keyword = scanner.nextLine().trim().toLowerCase();
 
-        List<Complaint> results = complaintService.searchComplaints(keyword);
+        List<Complaint> results = new ArrayList<>();
+        for (Complaint c : complaints) {
+            if (c.getComplaintId().toLowerCase().contains(keyword) ||
+                c.getCrimeType().toLowerCase().contains(keyword) ||
+                c.getUserName().toLowerCase().contains(keyword) ||
+                c.getDescription().toLowerCase().contains(keyword) ||
+                c.getLocation().toLowerCase().contains(keyword)) {
+                results.add(c);
+            }
+        }
+
         if (results.isEmpty()) {
             System.out.println("\nNo complaints matching '" + keyword + "' found.\n");
         } else {
